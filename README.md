@@ -123,7 +123,7 @@ func (s *server) SayHello(ctx context.Context, in *pb.HelloRequest) (*pb.HelloRe
 ```
 
 Refer to the [gRPC for Go documentation](https://grpc.io/docs/languages/go/) for more details on how to implement your gRPC service in Go.
-Rfer to the [FrankenPHP extensions documentation](https://frankenphp.dev/docs/extensions/) for more details on how to pass data from Go to PHP and vice versa.
+Refer to the [FrankenPHP extensions documentation](https://frankenphp.dev/docs/extensions/) for more details on how to pass data from Go to PHP and vice versa.
 
 ### Implement the gRPC Service Handler in PHP
 
@@ -170,18 +170,27 @@ Create a `Caddyfile` in the same directory as the FrankenPHP binary we'll build 
 }
 ```
 
-### Build and Run the FrankenPHP Binary with the gRPC Extension
+### Build and Run the Example
 
-Run the server:
+The repository includes a complete example in `testdata`. `testdata/main.go` is a Caddy main package that imports FrankenPHP, registers the gRPC server and starts Caddy, and `testdata/grpc-worker.php` is its PHP worker.
+
+The `Dockerfile` builds it with tested versions: FrankenPHP 1.14.1, Caddy 2.11.9 and the Go 1.27 toolchain from the builder image:
 
 ```console
-XCADDY_DEBUG=1
-    CGO_ENABLED=1 \
-	CGO_CFLAGS="$(php-config --includes) -I/opt/homebrew/include/" \
-	CGO_LDFLAGS="$(php-config --ldflags) $(php-config --libs) -L/opt/homebrew/lib/ -L/usr/lib" \
-	xcaddy build
+docker build -t frankenphp-grpc-demo .
+docker run --rm -p 50051:50051 frankenphp-grpc-demo
+```
 
-./caddy run
+To build and run it locally, with the FrankenPHP extension prerequisites installed:
+
+```console
+CGO_ENABLED=1 \
+CGO_CFLAGS="$(php-config --includes) -I/opt/homebrew/include/" \
+CGO_LDFLAGS="$(php-config --ldflags) $(php-config --libs) -L/opt/homebrew/lib/ -L/usr/lib" \
+go build -o frankenphp-grpc-demo ./testdata
+
+cd testdata
+../frankenphp-grpc-demo run --config Caddyfile --adapter caddyfile
 ```
 
 Your gRPC server should now be running on `localhost:50051`.
