@@ -1,0 +1,12 @@
+{
+    "require": {
+        "google/protobuf": "^4.31",
+        "google/common-protos": "^4.15"
+    },
+    "autoload": {
+        "psr-4": {
+            "Spike\\": "generated/Spike/",
+            "GPBMetadata\\": "generated/GPBMetadata/"
+        }
+    }
+}

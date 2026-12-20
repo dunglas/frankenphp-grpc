@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package spike;
+
+import "google/protobuf/timestamp.proto";
+
+service Echo {
+  rpc Call (Message) returns (Message);
+}
+
+enum Choice {
+  CHOICE_UNSPECIFIED = 0;
+  CHOICE_SECOND = 1;
+}
+
+message Nested {
+  string value = 1;
+}
+
+message Message {
+  string title = 1;
+  Choice choice = 2;
+  int32 small = 3;
+  int64 large = 4;
+  bool enabled = 5;
+  double decimal = 6;
+  bytes binary = 7;
+  repeated string labels = 8;
+  Nested nested = 9;
+  optional string optional_value = 10;
+  google.protobuf.Timestamp timestamp = 11;
+}
