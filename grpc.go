@@ -9,6 +9,7 @@ import (
 	"net"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
@@ -233,6 +234,46 @@ func (rawCodec) Unmarshal(data []byte, v any) error {
 	return nil
 }
 
+func rawMetadata(value any, field string) (metadata.MD, error) {
+	if list, ok := value.([]any); ok && len(list) == 0 {
+		return nil, nil
+	}
+	array, ok := value.(frankenphp.AssociativeArray[any])
+	if !ok {
+		return nil, status.Errorf(codes.Internal, "invalid PHP %s: must be a map", field)
+	}
+	md := metadata.MD{}
+	for key, raw := range array.Map {
+		if key == "" || strings.HasPrefix(key, "grpc-") || key == "content-type" || key == "te" || key == "user-agent" || key == "content-length" || key == "connection" || key == "keep-alive" || key == "proxy-connection" || key == "transfer-encoding" || key == "upgrade" {
+			return nil, status.Errorf(codes.Internal, "invalid PHP %s: reserved or empty key %q", field, key)
+		}
+		for _, c := range key {
+			if !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-' && c != '_' && c != '.' {
+				return nil, status.Errorf(codes.Internal, "invalid PHP %s: invalid key %q", field, key)
+			}
+		}
+		values, ok := raw.([]any)
+		if !ok {
+			values = []any{raw}
+		}
+		for _, value := range values {
+			text, ok := value.(string)
+			if !ok {
+				return nil, status.Errorf(codes.Internal, "invalid PHP %s: value for %q must be a string or list of strings", field, key)
+			}
+			if !strings.HasSuffix(key, "-bin") {
+				for _, c := range []byte(text) {
+					if c < 0x20 || c > 0x7e {
+						return nil, status.Errorf(codes.Internal, "invalid PHP %s: value for %q must be printable ASCII", field, key)
+					}
+				}
+			}
+			md[key] = append(md[key], text)
+		}
+	}
+	return md, nil
+}
+
 func (g *Grpc) handleRaw(_ any, stream grpc.ServerStream) error {
 	var body []byte
 	if err := stream.RecvMsg(&body); err != nil {
@@ -276,6 +317,26 @@ func (g *Grpc) handleRaw(_ any, stream grpc.ServerStream) error {
 		g.logger.LogAttrs(stream.Context(), slog.LevelError, "invalid PHP response", slog.String("method", method), slog.String("type", fmt.Sprintf("%T", response)))
 		return status.Error(codes.Internal, "invalid PHP response")
 	}
+	var headers, trailers metadata.MD
+	for _, field := range []struct {
+		name string
+		md   *metadata.MD
+	}{{"headers", &headers}, {"trailers", &trailers}} {
+		if value, found := result.Map[field.name]; found {
+			*field.md, err = rawMetadata(value, field.name)
+			if err != nil {
+				g.logger.LogAttrs(stream.Context(), slog.LevelError, "invalid PHP response metadata", slog.String("method", method), slog.String("field", field.name), slog.Any("error", err))
+				return err
+			}
+		}
+	}
+	if len(headers) > 0 {
+		if err := stream.SetHeader(headers); err != nil {
+			g.logger.LogAttrs(stream.Context(), slog.LevelError, "failed to set response headers", slog.String("method", method), slog.Any("error", err))
+			return status.Error(codes.Internal, "failed to set response headers")
+		}
+	}
+	stream.SetTrailer(trailers)
 	if rawError, found := result.Map["error"]; found {
 		failure, ok := rawError.(frankenphp.AssociativeArray[any])
 		if !ok {

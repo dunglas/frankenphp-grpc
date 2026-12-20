@@ -48,7 +48,7 @@ $handler = static function (array $request) use (&$calls): array {
     }
     $message->setTitle($message->getTitle() . ': ' . $request['metadata']['authorization'][0] . ' ' . implode(',', $request['metadata']['idempotency'] ?? []) . ' calls=' . $calls);
 
-    return ['body' => $message->serializeToString()];
+    return ['body' => $message->serializeToString(), 'headers' => ['x-header' => ['one', 'two']], 'trailers' => ['x-trailer' => 'done']];
 };
 
 while (frankenphp_handle_request($handler)) {

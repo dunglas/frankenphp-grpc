@@ -88,6 +88,11 @@ for title in 'bad code' 'bad status' 'bad error'; do
         -d "{\"title\":\"$title\"}" "$raw:50051" spike.Echo/Call > "$tmp/error" 2>&1; then exit 1; fi
     grep -q 'Code: Internal' "$tmp/error"
 done
+grpcurl -v -plaintext -import-path /protos -proto /protos/spike.proto \
+    -H 'authorization: Bearer spike' -d '{"title":"headers"}' "$raw:50051" spike.Echo/Call > "$tmp/metadata"
+grep -q '^x-header: one' "$tmp/metadata"
+grep -q '^x-header: two' "$tmp/metadata"
+grep -q '^x-trailer: done' "$tmp/metadata"
 docker logs "$raw" > "$tmp/log" 2>&1
 grep -q 'spike exception' "$tmp/log"
 grep -q 'invalid PHP response.*spike.Echo/Call.*bool' "$tmp/log"
