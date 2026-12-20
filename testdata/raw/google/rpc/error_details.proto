@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package google.rpc;
+
+message BadRequest {
+  message FieldViolation {
+    string field = 1;
+    string description = 2;
+  }
+  repeated FieldViolation field_violations = 1;
+}

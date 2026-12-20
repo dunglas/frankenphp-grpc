@@ -1,0 +1,10 @@
+{
+	debug
+	frankenphp
+	grpc {
+		address :50051
+		worker /app/testdata/raw/worker.php
+		min_threads 1
+		raw
+	}
+}
